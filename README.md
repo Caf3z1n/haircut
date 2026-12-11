@@ -2,11 +2,13 @@
 
 **What a Solana wallet is really worth if it had to sell today.**
 
+**Live:** https://haircut-zeta.vercel.app · **Demo video:** _link to be added_
+
 Paper value (price × balance) lies for long-tail tokens. A treasury holding $50k of a token whose pools hold $180k cannot sell it for $50k. Haircut reads a wallet's SOL, SPL and Token-2022 balances. It then pulls each token's pools, volume history, trades, holders and security data from the **CoinGecko API** (onchain endpoints) and answers one question:
 
 > **toly.sol: $15.06M on paper → $151k conservative mark (−99.0%)**
 
-That wallet is the owner of `toly.sol`. Almost all of its paper value is unsolicited airdropped memecoins whose pools could absorb a few hundred dollars each.
+`toly.sol` is a well-known public wallet: the owner of that Solana Name Service name, resolved on-chain (`scripts/resolve-sns.mjs`); the name is publicly associated with Solana co-founder Anatoly Yakovenko. Its balance is mostly tokens it received as unsolicited airdrops, and the pools of most of those tokens are far too shallow to absorb positions of that size.
 
 Haircut then checks itself. Every model estimate sits next to a real, executable **Jupiter** quote for the same sale, and next to what recent sells in the same pool actually did to the price.
 
@@ -90,13 +92,12 @@ What each plan gives you:
 
 ### Deploying on Vercel
 
-The app is a standard Next.js project and needs no Vercel-specific code.
+The live version runs at https://haircut-zeta.vercel.app as a standard Next.js project (`vercel.json` only pins the framework).
 
-- **Environment variables:** set the ones above in the project settings. `COINGECKO_API_KEY` and `COINGECKO_PLAN` are the important ones, and `SOLANA_RPC_URL` is recommended because the public RPC rate-limits.
-- **Function duration:** the routes declare `maxDuration = 60`. One token is one request (`/api/token`), so each request stays well under the limit even on the Demo plan.
+- **Environment variables:** set the ones above in the project settings. The live deployment has `COINGECKO_API_KEY` and `COINGECKO_PLAN` stored as sensitive production variables. `SOLANA_RPC_URL` is optional; the public RPC worked from Vercel in testing.
+- **Function duration:** the routes declare `maxDuration = 60`. One token is one request (`/api/token`), so each request stays well under the limit. On the live site, a full 15-token analysis of the toly.sol wallet (1,115 balances) took about 13 s.
 - **Caching:** responses are cached in memory per instance, with in-flight deduplication. The disk cache (`.cache/`) is turned off when `VERCEL` is set.
-
-It has not been deployed yet: this repository is private and no live URL exists.
+- **Key safety:** the key travels only in server-side request headers. A scan of the live JS bundles, the page and the API responses found neither the key nor the header name.
 
 ## How Coingecko API is used
 
@@ -169,7 +170,7 @@ These figures were measured on 2026-12-11 with `node scripts/verify.mjs` on the 
 | Wallet | Paper | Model | Conservative mark | Jupiter (same tokens) |
 | --- | --- | --- | --- | --- |
 | toly.sol (`86xC…2MMY`) | $15,064,549 | $225,950 (−98.5%) | $151,085 | $151,307 |
-| Large illiquid bags (`EFAm…Bsie`) | $172,558 | $145,393 (−15.7%) | $142,553 | $144,875 |
+| Large illiquid positions (`EFAm…Bsie`) | $172,558 | $145,393 (−15.7%) | $142,553 | $144,875 |
 | Mixed long tail (`HUg1…Xz3f`) | $35,797 | $33,780 (−5.6%) | $33,554 | $33,894 |
 
 Across the 38 tokens with an executable quote, the median absolute model-vs-Jupiter gap per token is **1.6%**, and 31 of 38 are within 10%. Tokens Jupiter cannot route at all count as $0 in the Jupiter total.
@@ -262,7 +263,7 @@ scripts/resolve-sns.mjs .sol name → owner, read-only
 
 The demo wallets are public mainnet addresses, and their holdings change over time:
 
-- **toly.sol** is the owner of that Solana Name Service domain.
+- **toly.sol** is a well-known public wallet: the owner of that Solana Name Service name, resolved on-chain. Its balance is mostly unsolicited airdropped tokens.
 - **The other two** are arbitrary addresses found among recent large buyers in long-tail pools. They are not known entities.
 
 ## License

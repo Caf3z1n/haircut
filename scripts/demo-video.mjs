@@ -69,7 +69,7 @@ await wait(5000);
 // 2. Paste a wallet
 const input = page.getByLabel("Solana wallet address");
 await click(input);
-await caption("Paste any wallet. This one is <b>toly.sol</b>, the name used by Solana co-founder Anatoly Yakovenko.");
+await caption("Paste any wallet. Here: <b>toly.sol</b>, a well-known public wallet (name resolved on-chain via Solana Name Service).");
 await input.pressSequentially(WALLET, { delay: 22 });
 await wait(800);
 await click(page.getByRole("button", { name: "Analyze" }));
@@ -82,10 +82,10 @@ await wait(1500);
 
 // 3. One answer
 await moveTo(page.locator(".kpi").nth(0));
-await caption("On paper: about <b>$15 million</b>. Almost all of it is unsolicited airdropped memecoins.");
+await caption("On paper: about <b>$15 million</b>, mostly tokens the wallet received as unsolicited airdrops.");
 await wait(5000);
 await moveTo(page.locator(".kpi").nth(1));
-await caption("Sold now into the pools, the model says it is worth a tiny fraction of that.");
+await caption("Sold into today's pools, those positions would realize a small fraction of that.");
 await wait(4500);
 await moveTo(page.locator(".kpi").nth(2));
 await caption("The <b>conservative mark</b> takes, per token, the lower of the model and an executable Jupiter quote.");

@@ -94,7 +94,7 @@ export function toCsv(p: PortfolioResponse, analyses: Record<string, TokenAnalys
       .join(",");
   });
   return [
-    `# Haircut report for ${p.wallet}. Data by CoinGecko API (onchain / GeckoTerminal). Generated ${generatedAt}`,
+    `# Haircut report for ${p.wallet}. On-chain data provided by GeckoTerminal (https://www.geckoterminal.com). Powered by CoinGecko API (https://www.coingecko.com/en/api/). Generated ${generatedAt}`,
     head.join(","),
     ...rows,
   ].join("\n");

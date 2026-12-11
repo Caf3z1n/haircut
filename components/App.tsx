@@ -144,6 +144,7 @@ export default function App() {
       if (c in counts) counts[c as keyof typeof counts]++;
     }
   }
+  const kv = (n: number) => (totals && totals.analyzedCount > 0 ? usd(n) : "…");
   const gapPct = totals && totals.jupiterUsd > 0 ? totals.jupiterModelUsd / totals.jupiterUsd - 1 : null;
 
   const exportJson = () => {
@@ -342,24 +343,24 @@ export default function App() {
                 <div className="kpis">
                   <div className="card kpi">
                     <div className="k"><span className="ico" style={{ background: "#f1f1f3" }}><Icon name="coins" size={13} /></span>Paper value</div>
-                    <div className="v">{usd(totals.paperUsd)}</div>
+                    <div className="v">{kv(totals.paperUsd)}</div>
                     <div className="d">price × balance, {totals.analyzedCount} tokens</div>
                   </div>
                   <div className="card kpi">
                     <div className="k"><span className="ico" style={{ background: "#fff1ea", color: "var(--warm)" }}><Icon name="scissors" size={13} /></span>Realizable if sold now</div>
-                    <div className="v">{usd(totals.realizableUsd)}</div>
+                    <div className="v">{kv(totals.realizableUsd)}</div>
                     <div className="d"><span className="delta down">−{pct(totals.haircutPct)}</span> haircut · model</div>
                   </div>
                   <div className="card kpi">
                     <div className="k"><span className="ico" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}><Icon name="shield" size={13} /></span>Conservative mark</div>
-                    <div className="v">{usd(totals.markUsd)}</div>
+                    <div className="v">{kv(totals.markUsd)}</div>
                     <div className="d">
                       <span className="delta down">−{pct(totals.paperUsd > 0 ? 1 - totals.markUsd / totals.paperUsd : null)}</span> lower of model and quote
                     </div>
                   </div>
                   <div className="card kpi">
                     <div className="k"><span className="ico" style={{ background: "var(--good-bg)", color: "var(--good)" }}><Icon name="check" size={13} /></span>Executable check (Jupiter)</div>
-                    <div className="v">{totals.jupiterCount ? usd(totals.jupiterUsd) : "unavailable"}</div>
+                    <div className="v">{totals.analyzedCount === 0 ? "…" : totals.jupiterCount ? usd(totals.jupiterUsd) : "unavailable"}</div>
                     <div className="d">
                       {gapPct !== null && <span className={`delta ${Math.abs(gapPct) <= 0.03 ? "up" : "down"}`}>model {gapPct >= 0 ? "+" : ""}{pct(gapPct)}</span>}
                       on {totals.jupiterCount} quoted tokens

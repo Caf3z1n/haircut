@@ -1,0 +1,8 @@
+.env
+.env.*
+.cache
+scripts/tmp
+docs/demo
+docs/*.mp4
+.next
+node_modules

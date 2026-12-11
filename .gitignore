@@ -14,3 +14,8 @@ scripts/tmp/
 # demo video and raw recording stay local (not uploaded)
 docs/demo/
 docs/demo.mp4
+
+docs/demo-v2.mp4
+
+.vercel
+.env*
