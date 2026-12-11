@@ -14,6 +14,8 @@ export interface Totals {
   jupiterCount: number;
   excludedPaperUsd: number;
   excludedCount: number;
+  /** Sum of per-token conservative marks (lower of model and executable quote). */
+  markUsd: number;
 }
 
 /** Portfolio totals over analysed tokens only. Pure, unit tested. */
@@ -34,6 +36,7 @@ export function portfolioTotals(
     jupiterCount: 0,
     excludedPaperUsd: 0,
     excludedCount: 0,
+    markUsd: 0,
   };
   for (const h of holdings) {
     const a = analyses[h.mint];
@@ -47,6 +50,7 @@ export function portfolioTotals(
     if (!a || a.paperUsd === null || a.realizableUsd === null) continue;
     t.paperUsd += a.paperUsd;
     t.realizableUsd += a.realizableUsd;
+    t.markUsd += a.markUsd ?? a.realizableUsd;
     t.analyzedCount++;
     const j = a.jupiter;
     if (j.status === "ok" && j.receiveUsd !== null) {
@@ -73,7 +77,7 @@ function csvCell(v: unknown): string {
 export function toCsv(p: PortfolioResponse, analyses: Record<string, TokenAnalysis | undefined>, generatedAt: string): string {
   const head = [
     "mint", "symbol", "amount", "price_usd", "paper_usd", "realizable_usd_model", "haircut_pct_model",
-    "jupiter_receive_usd", "jupiter_status", "model_vs_jupiter_gap_pct", "days_to_exit_10pct_volume",
+    "jupiter_receive_usd", "jupiter_status", "conservative_mark_usd", "mark_method", "unlisted_route_pct", "model_vs_jupiter_gap_pct", "days_to_exit_10pct_volume",
     "max_sell_1pct_impact_usd", "max_sell_5pct_impact_usd", "volume_24h_usd", "total_reserve_usd",
     "flags", "price_source", "price_fetched_at", "pools_source", "pools_fetched_at", "jupiter_source", "jupiter_fetched_at",
   ];
@@ -81,7 +85,7 @@ export function toCsv(p: PortfolioResponse, analyses: Record<string, TokenAnalys
     const a = analyses[h.mint];
     return [
       h.mint, h.symbol, h.amount, h.priceUsd, h.paperUsd, a?.realizableUsd, a?.haircutPct,
-      a?.jupiter.receiveUsd, a?.jupiter.status, a?.jupiter.modelGapPct, a?.daysToExit,
+      a?.jupiter.receiveUsd, a?.jupiter.status, a?.markUsd, a?.markMethod, a?.unlistedRoute?.percent, a?.jupiter.modelGapPct, a?.daysToExit,
       a?.maxSellAt1PctUsd, a?.maxSellAt5PctUsd, a?.volume24hUsd ?? h.volume24hUsd, a?.totalReserveUsd ?? h.totalReserveUsd,
       a?.flags.map((f) => f.id).join("|"), h.sources.price?.url, h.sources.price?.fetchedAt,
       a?.sources.pools?.url, a?.sources.pools?.fetchedAt, a?.sources.jupiter?.url, a?.sources.jupiter?.fetchedAt,

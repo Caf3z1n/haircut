@@ -59,6 +59,8 @@ function analysis(mint: string, paper: number, real: number, jup: TokenAnalysis[
     mint, symbol: mint, amount: 1, priceUsd: paper, paperUsd: paper, realizableUsd: real, haircutPct: 1 - real / paper, daysToExit: 1,
     maxSellAt1PctUsd: 1, maxSellAt5PctUsd: 5, volume24hUsd: 1, totalReserveUsd: 1, sale: null, pools: [], info: null, volumeHistory: null,
     calibration: null, jupiter: jup, flags: [], notes: [], sources: {}, unavailable: [],
+    markUsd: jup.status === "ok" && jup.receiveUsd !== null ? Math.min(real, jup.receiveUsd) : jup.status === "no-route" ? 0 : real,
+    markMethod: "model", unlistedRoute: null, liquidity: null, topHolders: null,
   };
 }
 
@@ -79,6 +81,7 @@ describe("portfolio totals and export", () => {
     expect(t.jupiterUsd).toBe(880);
     expect(t.jupiterModelUsd).toBe(1000);
     expect(t.jupiterPaperUsd).toBe(1500);
+    expect(t.markUsd).toBe(880); // A: min(900, 880); B: no route -> 0
   });
 
   it("leaves tokens with an unavailable Jupiter quote out of the ground-truth sum", () => {

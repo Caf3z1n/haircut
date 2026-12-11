@@ -87,6 +87,19 @@ export interface CalibrationPoint {
   modelSlippage: number;
 }
 
+export interface LiquidityHistory {
+  /** "token" = all pools (Analyst+ token OHLCV), "pool" = deepest pool only. */
+  scope: "token" | "pool";
+  daily: { date: string; volumeUsd: number; close: number }[];
+  /** Days to exit at 10% participation using today's 24h volume, the 7-day and the 30-day average daily volume. */
+  daysToExitNow: number | "never" | null;
+  daysToExit7d: number | "never" | null;
+  daysToExit30d: number | "never" | null;
+  avgVolume7d: number | null;
+  avgVolume30d: number | null;
+  holders: { date: string; holders: number }[] | null;
+}
+
 export interface Calibration {
   poolAddress: string;
   sellsConsidered: number;
@@ -95,6 +108,10 @@ export interface Calibration {
   medianModel: number | null;
   /** median(observed) / median(model). >1 means the market moved more than the model predicts. */
   ratio: number | null;
+  /** Median trade-implied depth / listed depth for this pool (diagnostic only, not used in the estimate). */
+  depthFactor: number | null;
+  /** Window the trades cover: "24h" (basic plans) or "7d" (paid plans). */
+  period?: "24h" | "7d";
   note: string;
 }
 
@@ -122,6 +139,8 @@ export interface JupiterCheck {
   receiveUsd: number | null;
   priceImpactPct: number | null;
   routeLabels: string[];
+  /** Venues that take the analysed token directly (first hops), with the share of the sale routed there. */
+  firstHops?: { ammKey: string; label: string; percent: number }[];
   /** (model - jupiter) / jupiter */
   modelGapPct: number | null;
   message?: string;
@@ -134,6 +153,8 @@ export interface TokenInfo {
   isHoneypot: string | boolean | null;
   holdersCount: number | null;
   top10Pct: number | null;
+  /** "top-holders-unlabelled" = top 10 holders not labelled as LP/exchange by CoinGecko (Analyst+). */
+  top10Source?: "info-distribution" | "top-holders-unlabelled";
   gtScore: number | null;
 }
 
@@ -158,6 +179,16 @@ export interface TokenAnalysis {
   volumeHistory: { date: string; volumeUsd: number }[] | null;
   calibration: Calibration | null;
   jupiter: JupiterCheck;
+  /**
+   * Conservative mark: the lower of the model and the executable quote, with the method that
+   * produced it. Equals the model when no quote is available.
+   */
+  markUsd: number | null;
+  markMethod: "model" | "jupiter-quote" | "face-value" | null;
+  /** Share of Jupiter's first-hop flow through pools CoinGecko does not list for the token. */
+  unlistedRoute: { percent: number; venues: { label: string; ammKey: string; percent: number }[] } | null;
+  liquidity: LiquidityHistory | null;
+  topHolders: { rank: number; address: string; label: string | null; percentage: number }[] | null;
   flags: RiskFlag[];
   notes: string[];
   /** Keyed by figure name (price, pools, info, ohlcv, trades, jupiter). */

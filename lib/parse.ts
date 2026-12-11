@@ -56,3 +56,38 @@ export function completedDays<T extends { ts: number }>(rows: T[], nowMs: number
   const todayStart = Math.floor(nowMs / 86_400_000) * 86_400;
   return rows.filter((c) => c.ts < todayStart);
 }
+
+export interface TopHolder {
+  rank: number;
+  address: string;
+  label: string | null;
+  percentage: number;
+  valueUsd: number | null;
+}
+
+export function parseTopHolders(json: any): TopHolder[] {
+  const list: any[] = json?.data?.attributes?.holders ?? [];
+  return list
+    .map((h) => ({
+      rank: Number(h.rank),
+      address: String(h.address),
+      label: h.label ?? null,
+      percentage: num(h.percentage) ?? 0,
+      valueUsd: num(h.value),
+    }))
+    .sort((a, b) => a.rank - b.rank);
+}
+
+export function parseHoldersChart(json: any): { date: string; holders: number }[] {
+  const list: any[] = json?.data?.attributes?.token_holders_list ?? [];
+  return list.map((r) => ({ date: String(r[0]).slice(0, 10), holders: Number(r[1]) })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Share of supply held by the top 10 holders that CoinGecko does not label (labels mark
+ * liquidity pools, exchanges and similar). Null if the list is empty.
+ */
+export function top10Unlabelled(holders: TopHolder[]): number | null {
+  if (holders.length === 0) return null;
+  return holders.filter((h) => !h.label).slice(0, 10).reduce((s, h) => s + h.percentage, 0);
+}

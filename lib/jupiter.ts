@@ -7,7 +7,7 @@ import type { JupiterCheck } from "./types";
 interface Quote {
   outAmount: string;
   priceImpactPct: string;
-  routePlan: { swapInfo: { label: string } }[];
+  routePlan: { percent: number; swapInfo: { label: string; ammKey: string; inputMint: string } }[];
 }
 
 /**
@@ -24,12 +24,18 @@ export async function jupiterSellQuote(mint: string, amountRaw: string, modelUsd
   try {
     const r = await fetchJson<Quote>(url, { publicUrl: url, ttlMs: 60_000, ratePerMin: null, maxRetries: 2 });
     const receiveUsd = Number(r.body.outAmount) / 1e6; // USDC has 6 decimals; 1 USDC ~ $1
-    const labels = [...new Set((r.body.routePlan ?? []).map((p) => p.swapInfo.label))];
+    const plan = r.body.routePlan ?? [];
+    const labels = [...new Set(plan.map((p) => p.swapInfo.label))];
+    // First hops: the venues that take the analysed token directly.
+    const firstHops = plan
+      .filter((p) => p.swapInfo.inputMint === mint)
+      .map((p) => ({ ammKey: p.swapInfo.ammKey, label: p.swapInfo.label, percent: Number(p.percent) || 0 }));
     return {
       status: "ok",
       receiveUsd,
       priceImpactPct: Number(r.body.priceImpactPct),
       routeLabels: labels,
+      firstHops,
       modelGapPct: modelUsd !== null && receiveUsd > 0 ? (modelUsd - receiveUsd) / receiveUsd : null,
       source: { provider: "jupiter", endpoint: "GET /swap/v1/quote (ExactIn -> USDC)", url, fetchedAt: r.fetchedAt, cached: r.cached },
     };

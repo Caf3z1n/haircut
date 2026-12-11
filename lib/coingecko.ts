@@ -1,7 +1,7 @@
 import "server-only";
 import { getConfig } from "./config";
-import { fetchJson } from "./http";
-import { NETWORK, num, parseInfo, parseOhlcv, parsePools, parseTrades } from "./parse";
+import { fetchJson, HttpError } from "./http";
+import { NETWORK, num, parseHoldersChart, parseInfo, parseOhlcv, parsePools, parseTopHolders, parseTrades, type TopHolder } from "./parse";
 import type { PoolLiquidity, Source, TokenInfo } from "./types";
 import type { RawTrade } from "./model";
 
@@ -121,8 +121,56 @@ export async function poolDailyOhlcv(pool: string, mint: string, limit = 31): Pr
   return { data: parseOhlcv(r.data), source: r.source };
 }
 
-/** GET /onchain/networks/solana/pools/{pool_address}/trades - last 300 trades in 24h. */
-export async function poolTrades(pool: string, mint: string): Promise<Result<RawTrade[]>> {
-  const r = await cg<unknown>(`/networks/${NETWORK}/pools/{pool_address}/trades`, `/networks/${NETWORK}/pools/${pool}/trades`, { token: mint }, TTL.trades);
-  return { data: parseTrades(r.data), source: r.source };
+/**
+ * GET /onchain/networks/solana/pools/{pool_address}/trades.
+ * Basic/Demo: the last 300 trades within 24h. Paid plans (Analyst+): up to 3 pages of 300 over 7 days,
+ * which gives the calibration more (and larger) sells. Falls back to the basic call if refused.
+ */
+export async function poolTrades(pool: string, mint: string): Promise<Result<RawTrade[]> & { period: "24h" | "7d" }> {
+  const tpl = `/networks/${NETWORK}/pools/{pool_address}/trades`;
+  const path = `/networks/${NETWORK}/pools/${pool}/trades`;
+  if (getConfig().plan === "pro") {
+    try {
+      const all: RawTrade[] = [];
+      let cursor: string | null = null;
+      let first: Source | null = null;
+      for (let page = 0; page < 3; page++) {
+        const q: Record<string, string> = { token: mint, trading_period: "7d", per_page: "300" };
+        if (cursor) q.cursor = cursor;
+        const r = await cg<any>(tpl, path, q, TTL.trades);
+        first ??= r.source;
+        all.push(...parseTrades(r.data));
+        cursor = r.data?.meta?.next_cursor ?? null;
+        if (!cursor) break;
+      }
+      return { data: all, source: first!, period: "7d" };
+    } catch (e) {
+      if (!(e instanceof HttpError) || e.status >= 500 || e.status === 0) throw e;
+    }
+  }
+  const r = await cg<unknown>(tpl, path, { token: mint }, TTL.trades);
+  return { data: parseTrades(r.data), source: r.source, period: "24h" };
+}
+
+/** GET /onchain/networks/solana/tokens/{address}/ohlcv/day - all pools aggregated (Analyst+). */
+export async function tokenDailyOhlcv(mint: string, limit = 31): Promise<Result<{ ts: number; close: number; volumeUsd: number }[]>> {
+  const r = await cg<unknown>(
+    `/networks/${NETWORK}/tokens/{token_address}/ohlcv/day`,
+    `/networks/${NETWORK}/tokens/${mint}/ohlcv/day`,
+    { aggregate: "1", limit: String(limit), currency: "usd" },
+    TTL.ohlcv,
+  );
+  return { data: parseOhlcv(r.data), source: r.source };
+}
+
+/** GET /onchain/networks/solana/tokens/{address}/top_holders (Analyst+, beta). */
+export async function topHolders(mint: string): Promise<Result<TopHolder[]>> {
+  const r = await cg<unknown>(`/networks/${NETWORK}/tokens/{address}/top_holders`, `/networks/${NETWORK}/tokens/${mint}/top_holders`, { holders: "20" }, TTL.info);
+  return { data: parseTopHolders(r.data), source: r.source };
+}
+
+/** GET /onchain/networks/solana/tokens/{token_address}/holders_chart (Analyst+, beta). */
+export async function holdersChart(mint: string): Promise<Result<{ date: string; holders: number }[]>> {
+  const r = await cg<unknown>(`/networks/${NETWORK}/tokens/{token_address}/holders_chart`, `/networks/${NETWORK}/tokens/${mint}/holders_chart`, { days: "30" }, TTL.info);
+  return { data: parseHoldersChart(r.data), source: r.source };
 }

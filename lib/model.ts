@@ -233,7 +233,11 @@ export function calibrate(
   const mo = median(top.map((p) => p.observedSlippage));
   const mm = median(top.map((p) => p.modelSlippage));
   const ratio = mo !== null && mm !== null && mm > 0 ? mo / mm : null;
+  const depths = top.map((p) => impliedDepth(p.sizeUsd, p.observedSlippage, pool.feeRate));
+  const medDepth = top.length >= 5 ? medianWithInf(depths) : null;
+  const listed = Math.max(0, pool.reserveUsd) / 2;
   return {
+    depthFactor: medDepth !== null && listed > 0 ? medDepth / listed : null,
     poolAddress: pool.address,
     sellsConsidered: sells,
     points: top,
@@ -324,7 +328,10 @@ export function riskFlags(x: FlagInputs): RiskFlag[] {
         id: "holder-concentration",
         severity: "low",
         label: "Concentrated holders",
-        detail: `Top 10 holders own ${x.info.top10Pct.toFixed(0)}% of supply (CoinGecko beta data; may include pools and exchanges).`,
+        detail:
+          x.info.top10Source === "top-holders-unlabelled"
+            ? `The 10 largest holders not labelled as pools or exchanges own ${x.info.top10Pct.toFixed(0)}% of supply (CoinGecko top holders, beta).`
+            : `Top 10 holders own ${x.info.top10Pct.toFixed(0)}% of supply (CoinGecko beta data; may include pools and exchanges).`,
       });
     }
   }
@@ -359,15 +366,27 @@ function fmt(n: number): string {
  * Compares the model with the executable Jupiter quote. A large gap means the pool model
  * is not a good description of this token's liquidity, and the UI says so instead of hiding it.
  */
-export function modelGapFlag(modelUsd: number | null, jupiterUsd: number | null, threshold = 0.25): RiskFlag | null {
+export function modelGapFlag(
+  modelUsd: number | null,
+  jupiterUsd: number | null,
+  threshold = 0.25,
+  unlisted: { percent: number; venues: { label: string; ammKey: string; percent: number }[] } | null = null,
+): RiskFlag | null {
   if (modelUsd === null || jupiterUsd === null || !(jupiterUsd > 0)) return null;
   const gap = (modelUsd - jupiterUsd) / jupiterUsd;
   if (gap < -threshold) {
+    const above = ((jupiterUsd / Math.max(modelUsd, 1e-9) - 1) * 100).toFixed(0);
+    const why =
+      unlisted && unlisted.percent >= 1
+        ? `Jupiter routes ${unlisted.percent.toFixed(0)}% of the sale through ${unlisted.venues
+            .map((v) => `${v.label} pool ${v.ammKey.slice(0, 4)}…${v.ammKey.slice(-4)}`)
+            .join(", ")}, which CoinGecko does not list among this token's pools.`
+        : "No unlisted venue in Jupiter's first hop, so concentrated liquidity near the price is the likely cause.";
     return {
       id: "model-gap",
       severity: "low",
-      label: "Model below quote",
-      detail: `Jupiter's executable quote is ${((jupiterUsd / Math.max(modelUsd, 1e-9) - 1) * 100).toFixed(0)}% above the model: Jupiter reaches liquidity that CoinGecko's top pools do not list, or concentrated liquidity sits near the price. Trust the quote.`,
+      label: unlisted && unlisted.percent >= 1 ? "Quote uses unlisted pool" : "Model below quote",
+      detail: `Jupiter's executable quote is ${above}% above the model. ${why} The conservative mark uses the model.`,
     };
   }
   if (gap > threshold) {
@@ -375,8 +394,64 @@ export function modelGapFlag(modelUsd: number | null, jupiterUsd: number | null,
       id: "model-gap",
       severity: "medium",
       label: "Model above quote",
-      detail: `The model is ${(gap * 100).toFixed(0)}% above Jupiter's executable quote: listed reserves overstate usable depth (e.g. concentrated liquidity out of range). Trust the quote.`,
+      detail: `The model is ${(gap * 100).toFixed(0)}% above Jupiter's executable quote: listed reserves overstate usable depth (e.g. concentrated liquidity far from the price). The conservative mark uses the quote.`,
     };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Trade-calibrated depth
+// ---------------------------------------------------------------------------
+
+/**
+ * Per-side depth D that would make a constant-product pool with fee f produce the observed
+ * cost s for a sale of x: 1 - s = g D / (D + g x), g = 1 - f  =>  D = g x (1 - s) / (g - (1 - s)).
+ * A sale that cost no more than the fee implies unbounded depth (Infinity).
+ */
+export function impliedDepth(sizeUsd: number, observedSlippage: number, fee: number): number {
+  const g = 1 - fee;
+  const r = 1 - observedSlippage;
+  if (!(sizeUsd > 0)) return NaN;
+  if (r >= g) return Infinity;
+  if (r <= 0) return 0;
+  return (g * sizeUsd * r) / (g - r);
+}
+
+/** Median that keeps +Infinity values (they sort last). */
+export function medianWithInf(xs: number[]): number | null {
+  const v = xs.filter((x) => !Number.isNaN(x)).sort((a, b) => a - b);
+  if (v.length === 0) return null;
+  const m = Math.floor(v.length / 2);
+  if (v.length % 2) return v[m];
+  const a = v[m - 1];
+  const b = v[m];
+  return a === Infinity || b === Infinity ? (a === Infinity ? Infinity : b === Infinity ? Infinity : (a + b) / 2) : (a + b) / 2;
+}
+
+/** Conservative mark: lower of the model and an executable quote. */
+export function conservativeMark(modelUsd: number | null, quoteUsd: number | null): { usd: number | null; method: "model" | "jupiter-quote" | null } {
+  if (modelUsd === null && quoteUsd === null) return { usd: null, method: null };
+  if (quoteUsd === null) return { usd: modelUsd, method: "model" };
+  if (modelUsd === null || quoteUsd < modelUsd) return { usd: quoteUsd, method: "jupiter-quote" };
+  return { usd: modelUsd, method: "model" };
+}
+
+/** Share of the first-hop flow that goes through venues not in `listed`. */
+export function unlistedShare(
+  hops: { ammKey: string; label: string; percent: number }[],
+  listed: string[],
+): { percent: number; venues: { label: string; ammKey: string; percent: number }[] } | null {
+  if (hops.length === 0) return null;
+  const set = new Set(listed);
+  const total = hops.reduce((s, h) => s + h.percent, 0) || 1;
+  const venues = hops.filter((h) => !set.has(h.ammKey)).map((h) => ({ ...h, percent: (h.percent / total) * 100 }));
+  const percent = venues.reduce((s, v) => s + v.percent, 0);
+  return { percent, venues };
+}
+
+/** Average of the last `n` values (completed days). */
+export function avgLast(xs: number[], n: number): number | null {
+  const v = xs.slice(-n);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }

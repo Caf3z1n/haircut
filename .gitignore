@@ -10,3 +10,7 @@ next-env.d.ts
 .vercel
 npm-debug.log*
 scripts/tmp/
+
+# demo video and raw recording stay local (not uploaded)
+docs/demo/
+docs/demo.mp4
