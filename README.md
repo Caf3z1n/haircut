@@ -2,7 +2,7 @@
 
 **What a Solana wallet is really worth if it had to sell today.**
 
-**Live:** https://haircut-zeta.vercel.app · **Demo video:** _link to be added_
+**Live:** https://haircut-zeta.vercel.app · **Demo video:** https://youtu.be/tcbsy-JIahI
 
 Paper value (price × balance) lies for long-tail tokens. A treasury holding $50k of a token whose pools hold $180k cannot sell it for $50k. Haircut reads a wallet's SOL, SPL and Token-2022 balances. It then pulls each token's pools, volume history, trades, holders and security data from the **CoinGecko API** (onchain endpoints) and answers one question:
 
